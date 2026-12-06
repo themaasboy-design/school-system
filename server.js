@@ -2264,7 +2264,12 @@ async function waStart(username) {
     const { state, saveCreds } = await waAuthState(username);
     const logger = pino({ level: 'silent' });
     let version;
-    try { version = (await lib.fetchLatestBaileysVersion()).version; } catch (e) { /* نستخدم الافتراضي */ }
+    try {
+      version = (await Promise.race([
+        lib.fetchLatestBaileysVersion(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))
+      ])).version;
+    } catch (e) { console.warn('⚠️ تعذر جلب أحدث نسخة واتساب، سيتم استخدام الافتراضية:', e.message); }
     const keys = lib.makeCacheableSignalKeyStore ? lib.makeCacheableSignalKeyStore(state.keys, logger) : state.keys;
 
     const sock = lib.makeWASocket({
@@ -2282,23 +2287,32 @@ async function waStart(username) {
       if (s.sock !== sock) return;
       const { connection, lastDisconnect, qr } = u;
       if (qr) {
-        try { s.qr = await QRCode.toDataURL(qr, { margin: 1, width: 280 }); s.state = 'qr'; } catch (e) {}
+        try { s.qr = await QRCode.toDataURL(qr, { margin: 1, width: 280 }); s.state = 'qr'; s.error = null; s.retries = 0; }
+        catch (e) { console.error('❌ فشل توليد صورة الباركود:', e.message); s.error = 'تعذر توليد صورة الباركود: ' + e.message; }
       }
       if (connection === 'open') {
-        s.state = 'connected'; s.qr = null; s.wasOpen = true; s.error = null; s.lastUsed = Date.now();
+        s.state = 'connected'; s.qr = null; s.wasOpen = true; s.error = null; s.retries = 0; s.lastUsed = Date.now();
         s.phone = ((sock.user && sock.user.id) || '').split(':')[0].split('@')[0];
       }
       if (connection === 'close') {
         const code = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output && lastDisconnect.error.output.statusCode;
         s.sock = null; s.qr = null;
+        const reason = lastDisconnect && lastDisconnect.error && lastDisconnect.error.message;
+        console.warn(`⚠️ واتساب [${username}] أُغلق الاتصال — الرمز: ${code} — ${reason || ''}`);
         if (code === lib.DisconnectReason.loggedOut) {
           await waWipe(username);              // فُصل الربط من الجوال
           s.state = 'disconnected'; s.phone = ''; s.wasOpen = false;
         } else if (code === lib.DisconnectReason.restartRequired || (s.wasOpen && s.keepAlive)) {
           s.state = 'connecting';              // يحدث مباشرة بعد مسح الباركود
           setTimeout(() => waStart(username).catch(() => {}), 1500);
+        } else if (!s.wasOpen && s.keepAlive && (s.retries = (s.retries || 0) + 1) <= 3) {
+          s.state = 'connecting';              // انقطاع قبل ظهور الباركود: نعيد المحاولة تلقائياً
+          setTimeout(() => waStart(username).catch(() => {}), 2000);
         } else {
-          s.state = 'disconnected';
+          s.state = 'disconnected'; s.retries = 0;
+          s.error = code === 405
+            ? 'رفض واتساب الاتصال (405): نسخة مكتبة Baileys قديمة، حدّثها على السيرفر ثم أعد التشغيل'
+            : `تعذر الاتصال بخوادم واتساب (رمز ${code || 'غير معروف'}${reason ? ': ' + reason : ''})`;
         }
       }
     });
@@ -2358,7 +2372,7 @@ app.get('/api/whatsapp/status', waAuth, async (req, res) => {
 app.post('/api/whatsapp/connect', waAuth, async (req, res) => {
   try {
     const s = waGet(req.session.username);
-    s.error = null;
+    s.error = null; s.retries = 0;
     if (s.state !== 'connected') await waStart(req.session.username);
     res.json({ success: true });
   } catch (e) {
