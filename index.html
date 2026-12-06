@@ -5,7 +5,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
-    <title>نظام توزيع الإشراف اليومي</title>
     <!-- Bootstrap RTL CSS -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
     <!-- Toastify CSS للرسائل التنبيهية الأنيقة -->
@@ -364,12 +363,12 @@
       <p class="text-muted small mb-0">إدارة التعليم، اسم المدرسة، المدير، الوكيل، والفصول</p>
     </div>
 
-    <!-- 2: جلب أسماء المعلمين -->
+    <!-- 2: إدارة المعلمين -->
     <div class="card main-card p-3 shadow-sm text-center" style="width: 260px; max-width: 100%; border-top: 4px solid #198754 !important;">
       <h5 class="fw-bold mb-2">
-        <a href="#" data-bs-toggle="modal" data-bs-target="#updateExcelModal" class="text-decoration-none" style="color: #198754;">جلب أسماء المعلمين</a>
+        <a href="#" data-bs-toggle="modal" data-bs-target="#teachersModal" class="text-decoration-none" style="color: #198754;">إدارة المعلمين</a>
       </h5>
-      <p class="text-muted small mb-0">رفع ملف الإكسل (أسماء المعلمين وبياناتهم)</p>
+      <p class="text-muted small mb-0">إضافة وتعديل وحذف المعلمين، أو رفعهم من ملف الإكسل</p>
     </div>
 
     <!-- 3: ربط الواتساب -->
@@ -408,50 +407,71 @@
   </div>
 </footer>
 
-<!-- Modal تحديث الملف بتنسيق وأداء عصري رائع -->
-<div class="modal fade" id="updateExcelModal" tabindex="-1" aria-labelledby="updateModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+<!-- Modal إدارة المعلمين -->
+<div class="modal fade" id="teachersModal" tabindex="-1" aria-labelledby="teachersModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
     <div class="modal-content modal-content-custom">
-      
+
       <div class="modal-header-custom">
-        <h6 class="modal-title" id="updateModalLabel">جلب أسماء المعلمين</h6>
-        <button type="button" class="btn-close btn-close-white " data-bs-dismiss="modal" aria-label="إغلاق"></button>
+        <h6 class="modal-title" id="teachersModalLabel">إدارة المعلمين</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="إغلاق"></button>
       </div>
 
-      <div class="modal-body p-4">
-        <form id="updateExcelForm">
-          
-          <!-- منطقة السحب والإفلات -->
-          <label for="excelFileInput" class="drop-zone" id="dropZone">
-            <div class="drop-zone-content">
-              <div class="upload-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
-                  <polyline points="14 2 14 8 20 8"/>
-                  <path d="M12 12v6"/>
-                  <path d="m15 15-3-3-3 3"/>
-                </svg>
-              </div>
-              <p class="drop-title">اسحب ملف الإكسل هنا أو <span>اضغط للاختيار</span></p>
-              <p class="drop-hint">يدعم الصيغ: .xlsx أو .xls</p>
-            </div>
-            <input type="file" id="excelFileInput" accept=".xlsx, .xls" required style="display: none;">
-          </label>
+      <div class="modal-body p-3">
 
-          <!-- شريط عرض اسم الملف المختار -->
-          <div id="fileSelectedInfo" class="file-info-box" style="display: none;">
-            <span>📊</span>
-            <span id="fileNameText" class="file-name">filename.xlsx</span>
-            <span class="remove-file" id="removeFileBtn" title="إزالة الملف">&times;</span>
+        <!-- عرض القائمة -->
+        <div id="tmListView">
+          <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <input type="search" id="tmSearch" class="form-control" style="max-width: 260px;" placeholder="بحث بالاسم أو السجل المدني أو الجوال">
+            <span class="badge bg-secondary" id="tmCount">0</span>
+            <div class="ms-auto d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-success btn-sm" id="tmAddBtn">➕ إضافة معلم</button>
+              <button type="button" class="btn btn-outline-primary btn-sm" id="tmUploadBtn">📥 رفع من Excel</button>
+              <a href="/download-template" class="btn btn-outline-secondary btn-sm">تنزيل النموذج</a>
+            </div>
+            <input type="file" id="tmFileInput" accept=".xlsx, .xls" style="display: none;">
           </div>
 
-          <button type="submit" id="btnUploadExcel" class="btn btn-upload-custom w-100">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            رفع وتحديث البيانات
-          </button>
-        </form>
-      </div>
+          <div class="table-responsive" style="max-height: 55vh; overflow: auto;">
+            <table class="table table-sm table-hover align-middle mb-0" id="tmTable">
+              <thead class="table-light" style="position: sticky; top: 0; z-index: 1;">
+                <tr>
+                  <th style="width:44px;">#</th>
+                  <th>السجل المدني</th>
+                  <th>الاسم</th>
+                  <th>الجوال</th>
+                  <th>التخصص</th>
+                  <th>العمل الحالي</th>
+                  <th style="width:150px;">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="tmBody"></tbody>
+            </table>
+          </div>
+          <div id="tmEmpty" class="text-center text-muted py-4" style="display:none;">لا يوجد معلمون. أضف معلماً أو ارفع ملف الإكسل.</div>
+        </div>
 
+        <!-- عرض معاينة الرفع -->
+        <div id="tmPreviewView" style="display:none;">
+          <h6 class="fw-bold mb-3">معاينة الدمج — <span id="tmPreviewFile" class="text-muted fw-normal"></span></h6>
+          <div class="d-flex flex-wrap gap-2 mb-3" id="tmPreviewChips"></div>
+          <div id="tmPreviewDetails"></div>
+
+          <div class="form-check my-3 p-3 border rounded bg-light" id="tmDeleteBox" style="display:none;">
+            <input class="form-check-input ms-2" type="checkbox" id="tmDeleteMissing">
+            <label class="form-check-label" for="tmDeleteMissing">
+              احذف المعلمين غير الموجودين في الملف (<b id="tmMissingCount">0</b>)
+              <div class="small text-danger">سيُحذفون من جدول الانتظار أيضاً. سجلات الغياب القديمة تبقى كما هي.</div>
+            </label>
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-success" id="tmCommitBtn">تأكيد الدمج</button>
+            <button type="button" class="btn btn-outline-secondary" id="tmBackBtn">رجوع</button>
+          </div>
+        </div>
+
+      </div>
     </div>
   </div>
 </div>
@@ -511,112 +531,188 @@
 
 <script>
 
-// 🎯 التفاعل مع منطقة السحب والإفلات وعرض الملف المختار
-const fileInput = document.getElementById('excelFileInput');
-const fileInfoBox = document.getElementById('fileSelectedInfo');
-const fileNameText = document.getElementById('fileNameText');
-const removeFileBtn = document.getElementById('removeFileBtn');
-const dropZone = document.getElementById('dropZone');
+// ===================== إدارة المعلمين =====================
+const tm = { list: [], editingId: null, adding: false, rows: null, plan: null };
+const tmEsc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-if (fileInput) {
-    fileInput.addEventListener('change', function() {
-        if (this.files && this.files[0]) {
-            fileNameText.textContent = this.files[0].name;
-            fileInfoBox.style.display = 'flex';
-        }
-    });
+async function tmApi(url, opts = {}) {
+    const res = await fetch(url, opts);
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (res.status === 401) { window.location.href = '/login.html'; throw new Error('انتهت الجلسة'); }
+    if (!res.ok || data.success === false) throw new Error(data.error || data.message || 'تعذر تنفيذ الطلب');
+    return data;
+}
+const tmJson = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+function tmShowView(name) {
+    document.getElementById('tmListView').style.display = name === 'list' ? '' : 'none';
+    document.getElementById('tmPreviewView').style.display = name === 'preview' ? '' : 'none';
 }
 
-if (removeFileBtn) {
-    removeFileBtn.addEventListener('click', function(e) {
-        e.stopPropagation();
-        e.preventDefault();
-        fileInput.value = '';
-        fileInfoBox.style.display = 'none';
-    });
-}
-
-if (dropZone) {
-    ['dragenter', 'dragover'].forEach(eventName => {
-        dropZone.addEventListener(eventName, (e) => {
-            e.preventDefault();
-            dropZone.classList.add('dragover');
-        }, false);
-    });
-
-    ['dragleave', 'drop'].forEach(eventName => {
-        dropZone.addEventListener(eventName, (e) => {
-            e.preventDefault();
-            dropZone.classList.remove('dragover');
-        }, false);
-    });
-
-    dropZone.addEventListener('drop', (e) => {
-        const dt = e.dataTransfer;
-        const files = dt.files;
-        if (files && files.length > 0) {
-            fileInput.files = files;
-            fileNameText.textContent = files[0].name;
-            fileInfoBox.style.display = 'flex';
-        }
-    });
-}
-
-document.getElementById('updateExcelForm').addEventListener('submit', async function(e) {
-    e.preventDefault();
-
-    const file = fileInput.files[0];
-
-    if (!file) {
-        Toastify({ text: "يرجى اختيار ملف الأكسل أولاً", style: { background: "#e74c3c" } }).showToast();
-        return;
-    }
-
-    // إعداد البيانات لإرسالها
-    const formData = new FormData();
-    formData.append('excelFile', file);
-
-    const submitBtn = document.getElementById('btnUploadExcel');
-    submitBtn.disabled = true;
-    submitBtn.innerHTML = "جاري التحديث...";
-
+async function tmLoad() {
     try {
-        const response = await fetch('/update-school-excel', {
-            method: 'POST',
-            body: formData
-        });
+        const d = await tmApi('/api/teachers-manage');
+        tm.list = d.teachers || [];
+        tmRender();
+    } catch (e) { toast(e.message, false); }
+}
 
-        const result = await response.json();
+function tmInputRow(t) {
+    const v = (k) => tmEsc(t[k] || '');
+    return `<tr class="table-warning" data-edit="1">
+      <td>•</td>
+      <td><input class="form-control form-control-sm" data-f="national_id" inputmode="numeric" maxlength="10" value="${v('national_id')}" placeholder="10 أرقام"></td>
+      <td><input class="form-control form-control-sm" data-f="name" value="${v('name')}" placeholder="الاسم"></td>
+      <td><input class="form-control form-control-sm" data-f="phone" inputmode="tel" value="${v('phone')}" placeholder="05xxxxxxxx"></td>
+      <td><input class="form-control form-control-sm" data-f="specialization" value="${v('specialization')}"></td>
+      <td><input class="form-control form-control-sm" data-f="current_job" value="${v('current_job')}"></td>
+      <td>
+        <button type="button" class="btn btn-success btn-sm" data-act="save">حفظ</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-act="cancel">إلغاء</button>
+      </td></tr>`;
+}
 
-        if (response.ok) {
-            Toastify({ 
-                text: "تم  تحديث البيانات بنجاح!", 
-                style: { background: "#2bc48a" } 
-            }).showToast();
-            
-            // إغلاق النافذة المنبثقة
-            const modalElement = document.getElementById('updateExcelModal');
-            const modal = bootstrap.Modal.getInstance(modalElement);
-            if (modal) modal.hide();
-            
-            // إعادة تصفير مدخل الملف ومربع الاسم
-            fileInput.value = '';
-            fileInfoBox.style.display = 'none';
-            
-            // 🎯 إعادة تحميل الصفحة فوراً لعرض البيانات الجديدة بعد ثانية واحدة
-            setTimeout(() => {
-                window.location.reload();
-            }, 1000);
-        } else {
-            Toastify({ text: result.message || "حدث خطأ أثناء رفع الملف", style: { background: "#e74c3c" } }).showToast();
-        }
-    } catch (error) {
-        console.error("Error:", error);
-        Toastify({ text: "تعذر الاتصال بالسيرفر", style: { background: "#e74c3c" } }).showToast();
-    } finally {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> رفع وتحديث البيانات`;
-    }
+function tmRender() {
+    const q = document.getElementById('tmSearch').value.trim();
+    const qn = q.toLowerCase();
+    const shown = tm.list.filter(t => !qn || [t.name, t.national_id, t.phone, t.specialization, t.current_job].some(x => String(x || '').toLowerCase().includes(qn)));
+    let html = tm.adding ? tmInputRow({}) : '';
+    shown.forEach((t, i) => {
+        if (tm.editingId === t.id) { html += tmInputRow(t).replace('<td>•</td>', `<td>${i + 1}</td>`).replace('data-edit="1"', `data-edit="1" data-id="${t.id}"`); return; }
+        html += `<tr data-id="${t.id}">
+          <td>${i + 1}</td>
+          <td dir="ltr" class="text-end">${tmEsc(t.national_id)}</td>
+          <td>${tmEsc(t.name)}</td>
+          <td dir="ltr" class="text-end">${tmEsc(t.phone)}</td>
+          <td>${tmEsc(t.specialization)}</td>
+          <td>${tmEsc(t.current_job)}</td>
+          <td>
+            <button type="button" class="btn btn-outline-primary btn-sm" data-act="edit">تعديل</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-act="delete">حذف</button>
+          </td></tr>`;
+    });
+    document.getElementById('tmBody').innerHTML = html;
+    document.getElementById('tmCount').textContent = q ? `${shown.length} من ${tm.list.length}` : tm.list.length;
+    document.getElementById('tmEmpty').style.display = (tm.list.length === 0 && !tm.adding) ? '' : 'none';
+    const first = document.querySelector('#tmBody tr[data-edit="1"] input[data-f="national_id"]');
+    if (first && !first.dataset.focused) { first.dataset.focused = '1'; first.focus(); }
+}
+
+async function tmSaveRow(tr) {
+    const body = {};
+    tr.querySelectorAll('input[data-f]').forEach(i => { body[i.dataset.f] = i.value; });
+    const id = tr.dataset.id;
+    try {
+        if (id) await tmApi('/api/teachers-manage/' + id, tmJson('PUT', body));
+        else await tmApi('/api/teachers-manage', tmJson('POST', body));
+        tm.adding = false; tm.editingId = null;
+        toast(id ? 'تم تعديل بيانات المعلم' : 'تمت إضافة المعلم');
+        await tmLoad();
+    } catch (e) { toast(e.message, false); }
+}
+
+async function tmDeleteRow(id) {
+    const t = tm.list.find(x => String(x.id) === String(id));
+    if (!t) return;
+    const extra = t.slots ? `\nسيُزال أيضاً من ${t.slots} خانة في جدول الانتظار.` : '';
+    if (!confirm(`حذف المعلم «${t.name}»؟${extra}\nسجلات الغياب القديمة تبقى كما هي.`)) return;
+    try {
+        await tmApi('/api/teachers-manage/' + id, { method: 'DELETE' });
+        toast('تم حذف المعلم');
+        await tmLoad();
+    } catch (e) { toast(e.message, false); }
+}
+
+// ---- رفع الإكسل: معاينة ثم دمج ----
+function tmChip(label, n, cls) { return `<span class="badge ${cls} fs-6 fw-normal">${label}: ${n}</span>`; }
+
+function tmDetails(title, items, cls) {
+    if (!items.length) return '';
+    return `<details class="mb-2"><summary class="${cls} fw-bold">${title} (${items.length})</summary>
+      <ul class="small mb-2 mt-1" style="max-height:180px; overflow:auto;">${items.map(x => `<li>${x}</li>`).join('')}</ul></details>`;
+}
+
+function tmRenderPreview(fileName) {
+    const p = tm.plan;
+    document.getElementById('tmPreviewFile').textContent = fileName;
+    document.getElementById('tmPreviewChips').innerHTML =
+        tmChip('جديد', p.added.length, 'bg-success') + tmChip('محدّث', p.updated.length, 'bg-primary') +
+        tmChip('بدون تغيير', p.unchanged, 'bg-secondary') + tmChip('غير موجود في الملف', p.missing.length, 'bg-warning text-dark') +
+        tmChip('مرفوض', p.invalid.length, 'bg-danger');
+    const chg = (u) => {
+        const parts = [];
+        if (u.old.name !== u.name) parts.push(`الاسم: ${tmEsc(u.old.name)} ← ${tmEsc(u.name)}`);
+        if (u.old.phone !== u.phone) parts.push('الجوال');
+        if (u.old.specialization !== u.specialization) parts.push('التخصص');
+        if (u.old.current_job !== u.current_job) parts.push('العمل الحالي');
+        return `<b>${tmEsc(u.name)}</b> — ${parts.join('، ') || 'تحديث'}`;
+    };
+    document.getElementById('tmPreviewDetails').innerHTML =
+        tmDetails('سيُضاف', p.added.map(t => `${tmEsc(t.name)} — ${tmEsc(t.national_id)}`), 'text-success') +
+        tmDetails('سيُحدَّث', p.updated.map(chg), 'text-primary') +
+        tmDetails('غير موجود في الملف (يبقى كما هو إلا إذا فعّلت الحذف)', p.missing.map(m => tmEsc(m.name)), 'text-warning') +
+        tmDetails('صفوف مرفوضة (لن تُستورد)', p.invalid.map(x => `سطر ${x.row}: ${tmEsc(x.name || '—')} — ${tmEsc(x.reason)}`), 'text-danger');
+    document.getElementById('tmDeleteBox').style.display = p.missing.length ? '' : 'none';
+    document.getElementById('tmMissingCount').textContent = p.missing.length;
+    document.getElementById('tmDeleteMissing').checked = false;
+    tmUpdateCommit();
+}
+
+function tmUpdateCommit() {
+    const p = tm.plan;
+    const doDelete = document.getElementById('tmDeleteMissing').checked;
+    document.getElementById('tmCommitBtn').disabled = !(p.added.length || p.updated.length || (doDelete && p.missing.length));
+}
+
+async function tmPreviewFile(file) {
+    const fd = new FormData();
+    fd.append('excelFile', file);
+    try {
+        const d = await tmApi('/api/teachers-import/preview', { method: 'POST', body: fd });
+        tm.plan = d.plan; tm.rows = d.rows;
+        tmRenderPreview(file.name);
+        tmShowView('preview');
+    } catch (e) { toast(e.message, false); }
+}
+
+async function tmCommit() {
+    const btn = document.getElementById('tmCommitBtn');
+    const deleteMissing = document.getElementById('tmDeleteMissing').checked;
+    if (deleteMissing && !confirm(`سيتم حذف ${tm.plan.missing.length} معلم من القائمة وجدول الانتظار. هل أنت متأكد؟`)) return;
+    btn.disabled = true;
+    try {
+        const r = await tmApi('/api/teachers-import/commit', tmJson('POST', { rows: tm.rows, deleteMissing }));
+        toast(`تم الدمج: ${r.added} جديد، ${r.updated} محدّث${r.deleted ? '، ' + r.deleted + ' محذوف' : ''}`);
+        tm.plan = null; tm.rows = null;
+        tmShowView('list');
+        await tmLoad();
+    } catch (e) { toast(e.message, false); btn.disabled = false; }
+}
+
+document.getElementById('teachersModal').addEventListener('show.bs.modal', () => {
+    tm.adding = false; tm.editingId = null; tmShowView('list'); tmLoad();
+});
+document.getElementById('tmSearch').addEventListener('input', tmRender);
+document.getElementById('tmAddBtn').addEventListener('click', () => { tm.adding = true; tm.editingId = null; tmRender(); });
+document.getElementById('tmUploadBtn').addEventListener('click', () => document.getElementById('tmFileInput').click());
+document.getElementById('tmFileInput').addEventListener('change', (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (f) tmPreviewFile(f);
+});
+document.getElementById('tmBackBtn').addEventListener('click', () => tmShowView('list'));
+document.getElementById('tmCommitBtn').addEventListener('click', tmCommit);
+document.getElementById('tmDeleteMissing').addEventListener('change', tmUpdateCommit);
+document.getElementById('tmBody').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const tr = b.closest('tr'); const act = b.dataset.act;
+    if (act === 'edit') { tm.editingId = Number(tr.dataset.id); tm.adding = false; tmRender(); }
+    else if (act === 'cancel') { tm.editingId = null; tm.adding = false; tmRender(); }
+    else if (act === 'save') tmSaveRow(tr);
+    else if (act === 'delete') tmDeleteRow(tr.dataset.id);
+});
+document.getElementById('tmBody').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('input[data-f]')) { e.preventDefault(); tmSaveRow(e.target.closest('tr')); }
 });
 
 

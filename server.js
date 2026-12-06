@@ -546,11 +546,11 @@ function parseTeachersSheet(workbook) {
   let phoneCol = header.findIndex(h => /جوال|هاتف|موبايل|تواصل|phone|mobile/i.test(h));
   if (phoneCol < 0) phoneCol = 2;
   const out = [];
-  rows.slice(1).forEach(r => {
+  rows.slice(1).forEach((r, idx) => {
     if (!r) return;
     const nm = cellStr(r[1]);
     if (!nm) return;
-    out.push({ national_id: cellStr(r[0]), name: nm, phone: cellStr(r[phoneCol]), specialization: cellStr(r[3]), current_job: cellStr(r[4]) });
+    out.push({ _row: idx + 2, national_id: cellStr(r[0]), name: nm, phone: cellStr(r[phoneCol]), specialization: cellStr(r[3]), current_job: cellStr(r[4]) });
   });
   return out;
 }
@@ -987,6 +987,191 @@ app.get('/api/teachers-raw', async (req, res) => {
   try {
     const username = await prepareWaiting(req);
     res.json((await dbTeachers(username)).map(t => [t.national_id || '', t.name, t.phone || '', t.specialization || '', t.current_job || '']));
+  } catch (e) { sendWaitingError(res, e); }
+});
+
+// =========================================================================
+// 👩‍🏫 إدارة المعلمين من الشاشة: عرض، إضافة، تعديل، حذف، ورفع إكسل بالدمج مع معاينة
+// =========================================================================
+function cleanNid(v) { return toWesternDigits(v).replace(/\D/g, ''); }
+
+function cleanPhone(v) {
+  const d = toWesternDigits(v).replace(/\D/g, '');
+  if (!d) return '';
+  if (/^9665\d{8}$/.test(d)) return '0' + d.slice(3);
+  if (/^5\d{8}$/.test(d)) return '0' + d;
+  return d;
+}
+
+// يوحّد حقول معلم ويعيد { value, error }
+function cleanTeacherInput(raw) {
+  const t = {
+    national_id: cleanNid(raw && raw.national_id),
+    name: String((raw && raw.name) ?? '').replace(/\s+/g, ' ').trim(),
+    phone: cleanPhone(raw && raw.phone),
+    specialization: String((raw && raw.specialization) ?? '').trim(),
+    current_job: String((raw && raw.current_job) ?? '').trim()
+  };
+  let error = null;
+  if (!t.name) error = 'الاسم مطلوب';
+  else if (!/^\d{10}$/.test(t.national_id)) error = 'السجل المدني يجب أن يكون 10 أرقام';
+  else if (t.phone && !/^05\d{8}$/.test(t.phone)) error = 'رقم الجوال غير صحيح (المطلوب 05xxxxxxxx)';
+  return { value: t, error };
+}
+
+const teacherChanged = (a, b) =>
+  a.name !== b.name || cleanPhone(a.phone) !== b.phone || (a.specialization || '') !== b.specialization || (a.current_job || '') !== b.current_job || String(a.national_id || '') !== b.national_id;
+
+// يبني خطة الدمج: جديد / محدّث / بلا تغيير / غير موجود في الملف / مرفوض
+function planTeacherImport(existing, incoming) {
+  const byNid = new Map(); const byNm = new Map();
+  existing.forEach(t => {
+    if (t.national_id) byNid.set(String(t.national_id), t);
+    const k = normName(t.name); if (k && !byNm.has(k)) byNm.set(k, t);
+  });
+  const plan = { added: [], updated: [], unchanged: 0, missing: [], invalid: [] };
+  const used = new Set(); const seenNid = new Set();
+  incoming.forEach((raw, i) => {
+    const { value: t, error } = cleanTeacherInput(raw);
+    const row = raw && raw._row ? raw._row : i + 2;
+    if (error) { plan.invalid.push({ row, name: t.name, national_id: t.national_id, reason: error }); return; }
+    if (seenNid.has(t.national_id)) { plan.invalid.push({ row, name: t.name, national_id: t.national_id, reason: 'سجل مدني مكرر داخل الملف' }); return; }
+    seenNid.add(t.national_id);
+    let m = byNid.get(t.national_id);
+    if (m && used.has(m.id)) m = null;
+    if (!m) { const m2 = byNm.get(normName(t.name)); if (m2 && !used.has(m2.id) && !m2.national_id) m = m2; }
+    if (!m) { plan.added.push(t); return; }
+    used.add(m.id);
+    if (teacherChanged(m, t)) plan.updated.push({ id: m.id, old: { name: m.name, phone: m.phone || '', specialization: m.specialization || '', current_job: m.current_job || '' }, ...t });
+    else plan.unchanged += 1;
+  });
+  existing.forEach(t => { if (!used.has(t.id)) plan.missing.push({ id: t.id, name: t.name, national_id: t.national_id || '' }); });
+  return plan;
+}
+
+app.get('/api/teachers-manage', async (req, res) => {
+  try {
+    const username = await prepareWaiting(req);
+    const r = await pool.query(
+      `SELECT t.id, t.national_id, t.name, t.phone, t.specialization, t.current_job,
+              (SELECT COUNT(*) FROM waiting_slots w WHERE w.teacher_id = t.id) AS slots
+       FROM school_teachers t WHERE t.username = $1 ORDER BY t.sort_order, t.id`, [username]);
+    res.json({ success: true, teachers: r.rows.map(x => ({ ...x, slots: Number(x.slots) || 0 })) });
+  } catch (e) { sendWaitingError(res, e, 'تعذر جلب المعلمين:'); }
+});
+
+async function checkTeacherConflict(client, username, t, exceptId) {
+  const r = await client.query('SELECT id, national_id, name FROM school_teachers WHERE username = $1', [username]);
+  for (const x of r.rows) {
+    if (exceptId && Number(x.id) === Number(exceptId)) continue;
+    if (String(x.national_id || '') === t.national_id) { const e = new Error('السجل المدني مسجّل مسبقاً للمعلم: ' + x.name); e.status = 409; throw e; }
+    if (normName(x.name) === normName(t.name)) { const e = new Error('يوجد معلم بنفس الاسم مسبقاً'); e.status = 409; throw e; }
+  }
+}
+
+app.post('/api/teachers-manage', async (req, res) => {
+  try {
+    const username = await prepareWaiting(req);
+    const { value: t, error } = cleanTeacherInput(req.body);
+    if (error) { const e = new Error(error); e.status = 400; throw e; }
+    const id = await withTx(async (client) => {
+      await checkTeacherConflict(client, username, t, null);
+      const mx = await client.query('SELECT COALESCE(MAX(sort_order), 0) AS m FROM school_teachers WHERE username = $1', [username]);
+      const ins = await client.query(
+        'INSERT INTO school_teachers (username, national_id, name, phone, specialization, current_job, sort_order) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+        [username, t.national_id, t.name, t.phone, t.specialization, t.current_job, Number(mx.rows[0].m) + 1]);
+      return ins.rows[0].id;
+    });
+    res.json({ success: true, id });
+  } catch (e) { sendWaitingError(res, e); }
+});
+
+app.put('/api/teachers-manage/:id', async (req, res) => {
+  try {
+    const username = await prepareWaiting(req);
+    const id = parseInt(req.params.id, 10);
+    const { value: t, error } = cleanTeacherInput(req.body);
+    if (error) { const e = new Error(error); e.status = 400; throw e; }
+    await withTx(async (client) => {
+      const cur = await client.query('SELECT id FROM school_teachers WHERE id = $1 AND username = $2', [id, username]);
+      if (!cur.rows[0]) { const e = new Error('المعلم غير موجود'); e.status = 404; throw e; }
+      await checkTeacherConflict(client, username, t, id);
+      await client.query(
+        'UPDATE school_teachers SET national_id=$1, name=$2, phone=$3, specialization=$4, current_job=$5 WHERE id=$6 AND username=$7',
+        [t.national_id, t.name, t.phone, t.specialization, t.current_job, id, username]);
+    });
+    res.json({ success: true });
+  } catch (e) { sendWaitingError(res, e); }
+});
+
+app.delete('/api/teachers-manage/:id', async (req, res) => {
+  try {
+    const username = await prepareWaiting(req);
+    const id = parseInt(req.params.id, 10);
+    const r = await pool.query('DELETE FROM school_teachers WHERE id = $1 AND username = $2', [id, username]);
+    if (!r.rowCount) { const e = new Error('المعلم غير موجود'); e.status = 404; throw e; }
+    res.json({ success: true });
+  } catch (e) { sendWaitingError(res, e); }
+});
+
+// 1) معاينة الملف بدون أي حفظ
+app.post('/api/teachers-import/preview', (req, res, next) => upload.any()(req, res, next), async (req, res) => {
+  const f = (req.files && req.files[0]) || req.file || null;
+  const cleanup = () => { try { if (f && f.path && fs.existsSync(f.path)) fs.unlinkSync(f.path); } catch (_) {} };
+  try {
+    const username = await prepareWaiting(req);
+    if (!f) { const e = new Error('يرجى اختيار ملف الإكسل أولاً'); e.status = 400; throw e; }
+    const wb = xlsx.read(fs.readFileSync(f.path), { type: 'buffer' });
+    const rows = parseTeachersSheet(wb);
+    if (!rows) { const e = new Error(`لم يتم العثور على ورقة باسم ${TEACHERS_SHEET} في الملف`); e.status = 400; throw e; }
+    const plan = planTeacherImport(await dbTeachers(username), rows);
+    res.json({ success: true, plan, rows });
+  } catch (e) { sendWaitingError(res, e); }
+  finally { cleanup(); }
+});
+
+// 2) التنفيذ: دمج (إضافة الجديد وتحديث الموجود)، والحذف اختياري لمن لم يرد في الملف
+app.post('/api/teachers-import/commit', async (req, res) => {
+  try {
+    const username = await prepareWaiting(req);
+    const rows = Array.isArray(req.body && req.body.rows) ? req.body.rows : null;
+    if (!rows) { const e = new Error('لا توجد بيانات للتنفيذ'); e.status = 400; throw e; }
+    if (rows.length > 2000) { const e = new Error('عدد الصفوف كبير جداً'); e.status = 400; throw e; }
+    const deleteMissing = !!req.body.deleteMissing;
+    const out = await withTx(async (client) => {
+      const existing = (await client.query(
+        'SELECT id, national_id, name, phone, specialization, current_job FROM school_teachers WHERE username = $1 ORDER BY sort_order, id', [username])).rows;
+      const plan = planTeacherImport(existing, rows);
+      const mx = await client.query('SELECT COALESCE(MAX(sort_order), 0) AS m FROM school_teachers WHERE username = $1', [username]);
+      let order = Number(mx.rows[0].m);
+      for (const t of plan.added) {
+        order += 1;
+        await client.query(
+          'INSERT INTO school_teachers (username, national_id, name, phone, specialization, current_job, sort_order) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+          [username, t.national_id, t.name, t.phone, t.specialization, t.current_job, order]);
+      }
+      for (const t of plan.updated) {
+        await client.query(
+          'UPDATE school_teachers SET national_id=$1, name=$2, phone=$3, specialization=$4, current_job=$5 WHERE id=$6 AND username=$7',
+          [t.national_id, t.name, t.phone, t.specialization, t.current_job, t.id, username]);
+      }
+      let deleted = 0;
+      if (deleteMissing) {
+        for (const m of plan.missing) {
+          await client.query('DELETE FROM school_teachers WHERE id = $1 AND username = $2', [m.id, username]);
+          deleted += 1;
+        }
+      }
+      // ربط الخانات النصية القديمة بمعلم صار موجوداً بنفس الاسم
+      const { byName } = await loadTeacherMaps(client, username);
+      const loose = await client.query("SELECT id, teacher_label FROM waiting_slots WHERE username = $1 AND teacher_id IS NULL", [username]);
+      for (const s of loose.rows) {
+        const hit = byName.get(normName(s.teacher_label));
+        if (hit) await client.query('UPDATE waiting_slots SET teacher_id = $1, teacher_label = $2 WHERE id = $3', [hit.id, '', s.id]);
+      }
+      return { added: plan.added.length, updated: plan.updated.length, unchanged: plan.unchanged, deleted, invalid: plan.invalid.length };
+    });
+    res.json({ success: true, ...out });
   } catch (e) { sendWaitingError(res, e); }
 });
 
