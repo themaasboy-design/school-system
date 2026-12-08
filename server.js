@@ -1928,7 +1928,9 @@ app.post('/api/monitoring/notify', async (req, res) => {
         s.lastUsed = Date.now();
         results.push({ teacher, sent: true });
       } catch (err) {
-        results.push({ teacher, sent: false, error: err.message });
+        console.error(`❌ فشل إرسال واتساب إلى ${teacher} (${num}):`, err && err.stack ? err.stack : err,
+          err && err.output ? JSON.stringify(err.output.payload) : '');
+        results.push({ teacher, sent: false, error: waFriendlyError(err) });
       }
       // مهلة بسيطة بين الرسائل لتقليل خطر حظر الرقم
       await new Promise(r => setTimeout(r, 1200 + Math.floor(Math.random() * 800)));
@@ -2527,6 +2529,13 @@ async function waEnsure(username) {
   return s;
 }
 
+function waFriendlyError(e) {
+  const m = (e && e.message) || String(e);
+  if (/bad-request/i.test(m)) return 'رفض واتساب الطلب (bad-request): جلسة الربط أو نسخة المكتبة. راجع سجل السيرفر.';
+  if (/Connection Closed|not-connected|closed/i.test(m)) return 'انقطع اتصال واتساب، حاول مرة أخرى بعد قليل';
+  return m;
+}
+
 function waNormalizePhone(raw) {
   let d = String(raw || '').replace(/\D/g, '');
   if (d.startsWith('00')) d = d.slice(2);
@@ -2601,10 +2610,8 @@ app.post('/send-whatsapp', waAuth, async (req, res) => {
     res.json({ success: true });
   } catch (e) {
     console.error('❌ خطأ إرسال واتساب:', e.message);
-    const msg = /bad-request/i.test(e.message || '')
-      ? 'رفض واتساب الطلب (bad-request): جلسة الربط تالفة أو المكتبة قديمة. افصل الرقم من صفحة ربط الواتساب ثم اربطه من جديد.'
-      : e.message;
-    res.status(500).json({ success: false, error: msg });
+    console.error(e && e.stack ? e.stack : e);
+    res.status(500).json({ success: false, error: waFriendlyError(e) });
   }
 });
 
