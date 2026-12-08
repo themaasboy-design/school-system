@@ -2616,6 +2616,15 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000).unref();
 
+// 🛡️ منع سقوط السيرفر بسبب خطأ غير ملتقَط (خصوصاً من اتصال واتساب)
+// بدون هذا يخرج Node بالرمز 1 فيُعاد تشغيل الخدمة وتضيع الجلسات
+process.on('unhandledRejection', (reason) => {
+  console.error('⚠️ unhandledRejection:', reason && reason.stack ? reason.stack : reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('⚠️ uncaughtException:', err && err.stack ? err.stack : err);
+});
+
 // =========================================================================
 // 🚀 تشغيل السيرفر
 // =========================================================================
