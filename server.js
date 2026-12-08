@@ -2601,7 +2601,10 @@ app.post('/send-whatsapp', waAuth, async (req, res) => {
     res.json({ success: true });
   } catch (e) {
     console.error('❌ خطأ إرسال واتساب:', e.message);
-    res.status(500).json({ success: false, error: e.message });
+    const msg = /bad-request/i.test(e.message || '')
+      ? 'رفض واتساب الطلب (bad-request): جلسة الربط تالفة أو المكتبة قديمة. افصل الرقم من صفحة ربط الواتساب ثم اربطه من جديد.'
+      : e.message;
+    res.status(500).json({ success: false, error: msg });
   }
 });
 
