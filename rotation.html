@@ -266,7 +266,8 @@
       "الأسبوع الأول", "الأسبوع الثاني", "الأسبوع الثالث", "الأسبوع الرابع",
       "الأسبوع الخامس", "الأسبوع السادس", "الأسبوع السابع", "الأسبوع الثامن",
       "الأسبوع التاسع", "الأسبوع العاشر", "الأسبوع الحادي عشر", "الأسبوع الثاني عشر",
-      "الأسبوع الثالث عشر", "الأسبوع الرابع عشر", "الأسبوع الخامس عشر"
+      "الأسبوع الثالث عشر", "الأسبوع الرابع عشر", "الأسبوع الخامس عشر",
+      "الأسبوع السادس عشر", "الأسبوع السابع عشر", "الأسبوع الثامن عشر"
     ];
     const days = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس"];
     let teachersList = [];
@@ -423,7 +424,7 @@
 
         let startDate = hijriToGregorianDate(hYear, hMonth, hDay);
 
-        for (let w = 0; w < 15; w++) {
+        for (let w = 0; w < weekNames.length; w++) {
             for (let d = 0; d < 5; d++) {
                 let offsetDays = (w * 7) + d;
                 let curr = new Date(startDate.getTime() + offsetDays * 86400000);
@@ -436,7 +437,7 @@
     }
 
     function clearAllDates() {
-        for (let w = 0; w < 15; w++) {
+        for (let w = 0; w < weekNames.length; w++) {
             for (let d = 0; d < 5; d++) {
                 const cell = document.getElementById(`date-${w}-${d}`);
                 if (cell) cell.innerText = "--/--/----";
@@ -470,7 +471,7 @@
         names.sort((a, b) => a.localeCompare(b, 'ar'));
 
         let count = 0;
-        for (let w = 0; w < 15; w++) {
+        for (let w = 0; w < weekNames.length; w++) {
             for (let d = 0; d < 5; d++) {
                 const selectEl = document.getElementById(`select-${w}-${d}`);
                 if (selectEl) {
@@ -492,7 +493,7 @@
         let shuffled = [...names].sort(() => Math.random() - 0.5);
         let count = 0;
 
-        for (let w = 0; w < 15; w++) {
+        for (let w = 0; w < weekNames.length; w++) {
             for (let d = 0; d < 5; d++) {
                 const selectEl = document.getElementById(`select-${w}-${d}`);
                 if (selectEl) {
@@ -534,7 +535,7 @@
         optionsHtml += `<option value="إجازة يوم مطول">إجازة يوم مطول</option>`;
         optionsHtml += `<option value="إجازة">إجازة</option>`;
 
-        for (let w = 0; w < 15; w++) {
+        for (let w = 0; w < weekNames.length; w++) {
             for (let d = 0; d < 5; d++) {
                 const selectEl = document.getElementById(`select-${w}-${d}`);
                 if (selectEl) selectEl.innerHTML = optionsHtml;
@@ -600,7 +601,7 @@
         showToast("جاري حفظ بيانات جميع الأسابيع...");
         let hasError = false;
 
-        for (let w = 0; w < 15; w++) {
+        for (let w = 0; w < weekNames.length; w++) {
             const weekTitle = weekNames[w];
             const weekData = [];
 
